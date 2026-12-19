@@ -21,13 +21,14 @@ A small app for memorizing things with **expanding-interval spaced repetition**.
 
 ## Using the app
 
-The app has five tabs along the bottom.
+The app has six tabs along the bottom.
 
 | Tab | What it does |
 | --- | --- |
 | **Review** | Shows each due item's prompt. Tap **Show answer**, then grade how well you remembered it: **Again** (forgot), **Hard**, **Good** or **Easy**. Each button shows when you'll see the item next. Pick a deck to study only that deck. **Undo last answer** reverses a mis-tap. |
 | **Add** | Choose **Verse** (see [below](#memorizing-bible-verses)) or **Question & answer**. For a question, add one item (prompt, answer, optional notes, deck, tags), optionally with its reverse. **Add many at once** takes one item per line, with prompt and answer separated by a tab, ` \| `, ` :: ` or ` = `, so two columns pasted from a spreadsheet work. |
 | **Library** | Search, filter by deck and sort all items (by due date, error rate, interval, newest or A–Z). Each item shows its status, interval, review count, error rate and a progress bar. Tap an item to edit it, see its history, suspend it, reset its progress or delete it. |
+| **Verses** | Every verse reference in your library, in Bible order (Genesis to Revelation, then by chapter and verse). Only the references are listed. |
 | **Stats** | Totals, items due, accuracy today and overall, your daily streak, how many items are new, learning, young or mastered, a 14-day forecast of upcoming reviews, a 30-day review history, a per-deck table and your hardest items. |
 | **Settings** | New items per day, backup export and import, CSV export, sync setup, and erasing data on this device. |
 
@@ -44,6 +45,10 @@ A **verse** item has four parts: a **prompt** (a theme such as "Assurance of Ans
 3. The reference, translation and text are revealed so you can check yourself. Tap **Got it** or **Missed it**.
 
 Scheduling: *Got it* without a hint counts as **Good**, *Got it* after a hint counts as **Hard** (the interval grows more slowly), and *Missed it* counts as **Again**. The app counts how often you needed a hint for each verse and records it in the review log. Keyboard: **H** for hint, **Space** to reveal, then **Space** or **2** for Got it and **1** for Missed it.
+
+**Verses page**
+
+The **Verses** tab lists every reference in your library in Bible order. It understands full book names and common abbreviations (`Ps`, `Isa`, `Matt`, `1 Jn`, `II Tim`, `Song of Solomon` and so on). A reference that appears more than once, for example in two translations, is listed once. Books it doesn't recognise go at the end.
 
 **Adding verses**
 
@@ -193,7 +198,7 @@ js/scheduler.js       Expanding-interval scheduling (pure functions)
 js/db.js              IndexedDB database
 js/merge.js           Merging snapshots, parsing bulk input
 js/sync.js            GitHub Gist sync
-js/verse.js           Verse list parsing and first-letter hints
+js/verse.js           Verse list parsing, first-letter hints, Bible book order
 decks/                Starter decks (memory-verses.txt)
 sw.js                 Service worker for offline use
 manifest.webmanifest  Install-to-home-screen metadata
@@ -202,6 +207,10 @@ tests/                Node tests
 ```
 
 ## Changelog
+
+### 0.3.0 (2026-12-19)
+
+- New **Verses** tab listing all verse references in Bible order, with book abbreviations recognised and duplicates removed.
 
 ### 0.2.0 (2026-12-19)
 

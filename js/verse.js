@@ -96,3 +96,103 @@ export function parseVerseList(text) {
 export function verseBack({ reference, translation, text }) {
   return `${reference}${translation ? ` ${translation}` : ''}\n${text}`;
 }
+
+// ---------------------------------------------------------------- Bible order
+
+export const BOOKS = [
+  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+  '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah',
+  'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Songs', 'Isaiah', 'Jeremiah',
+  'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum',
+  'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi',
+  'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians',
+  'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy',
+  '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', '1 Peter', '2 Peter', '1 John', '2 John',
+  '3 John', 'Jude', 'Revelation',
+];
+
+// Other names and common abbreviations, mapped to the names above.
+const ALIASES = {
+  gen: 'Genesis', ge: 'Genesis', gn: 'Genesis', ex: 'Exodus', exod: 'Exodus', exo: 'Exodus',
+  lev: 'Leviticus', le: 'Leviticus', lv: 'Leviticus', num: 'Numbers', nu: 'Numbers', nm: 'Numbers',
+  deut: 'Deuteronomy', dt: 'Deuteronomy', de: 'Deuteronomy', josh: 'Joshua', jos: 'Joshua',
+  judg: 'Judges', jdg: 'Judges', jg: 'Judges', ru: 'Ruth', rth: 'Ruth',
+  sam: 'Samuel', sa: 'Samuel', kgs: 'Kings', ki: 'Kings', kin: 'Kings', chr: 'Chronicles', chron: 'Chronicles', ch: 'Chronicles',
+  ezr: 'Ezra', neh: 'Nehemiah', ne: 'Nehemiah', est: 'Esther', esth: 'Esther', jb: 'Job',
+  ps: 'Psalms', psa: 'Psalms', psalm: 'Psalms', pss: 'Psalms', psm: 'Psalms',
+  prov: 'Proverbs', pro: 'Proverbs', prv: 'Proverbs', pr: 'Proverbs',
+  eccl: 'Ecclesiastes', ecc: 'Ecclesiastes', eccles: 'Ecclesiastes', ec: 'Ecclesiastes', qoh: 'Ecclesiastes',
+  song: 'Song of Songs', 'song of solomon': 'Song of Songs', sos: 'Song of Songs', ss: 'Song of Songs',
+  canticles: 'Song of Songs', 'song of sol': 'Song of Songs',
+  isa: 'Isaiah', is: 'Isaiah', jer: 'Jeremiah', je: 'Jeremiah', lam: 'Lamentations', la: 'Lamentations',
+  ezek: 'Ezekiel', eze: 'Ezekiel', ezk: 'Ezekiel', dan: 'Daniel', da: 'Daniel', dn: 'Daniel',
+  hos: 'Hosea', ho: 'Hosea', joe: 'Joel', jl: 'Joel', am: 'Amos', obad: 'Obadiah', ob: 'Obadiah',
+  jon: 'Jonah', jnh: 'Jonah', mic: 'Micah', mi: 'Micah', nah: 'Nahum', na: 'Nahum',
+  hab: 'Habakkuk', hb: 'Habakkuk', zeph: 'Zephaniah', zep: 'Zephaniah', hag: 'Haggai', hg: 'Haggai',
+  zech: 'Zechariah', zec: 'Zechariah', mal: 'Malachi',
+  matt: 'Matthew', mt: 'Matthew', mat: 'Matthew', mk: 'Mark', mrk: 'Mark', mar: 'Mark',
+  lk: 'Luke', luk: 'Luke', jn: 'John', jhn: 'John', joh: 'John', ac: 'Acts', act: 'Acts',
+  rom: 'Romans', ro: 'Romans', rm: 'Romans', cor: 'Corinthians', co: 'Corinthians',
+  gal: 'Galatians', ga: 'Galatians', eph: 'Ephesians', ephes: 'Ephesians',
+  phil: 'Philippians', php: 'Philippians', pp: 'Philippians', col: 'Colossians',
+  thess: 'Thessalonians', th: 'Thessalonians', thes: 'Thessalonians', tim: 'Timothy', ti: 'Timothy',
+  tit: 'Titus', philem: 'Philemon', phm: 'Philemon', phlm: 'Philemon', heb: 'Hebrews',
+  jas: 'James', jm: 'James', jam: 'James', pet: 'Peter', pe: 'Peter', pt: 'Peter',
+  jud: 'Jude', jd: 'Jude', rev: 'Revelation', re: 'Revelation', revelations: 'Revelation', apoc: 'Revelation',
+};
+
+const ROMAN = { i: '1', ii: '2', iii: '3', first: '1', second: '2', third: '3', '1st': '1', '2nd': '2', '3rd': '3' };
+
+/** Index (0-65) of a book name or abbreviation in Protestant canonical order, or -1. */
+export function bookIndex(name) {
+  let s = String(name).toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  let num = '';
+  // "1 John", "1John", "I John", "First John" (Roman numerals and words need a space)
+  const m = s.match(/^(?:(i{1,3}|first|second|third|1st|2nd|3rd)\s+|([1-3])\s*)(.+)$/);
+  if (m) {
+    num = m[2] || ROMAN[m[1]];
+    s = m[3];
+  }
+  const exact = BOOKS.findIndex((b) => b.toLowerCase() === (num ? `${num} ${s}` : s));
+  if (exact >= 0) return exact;
+  const base = ALIASES[s] || BOOKS.find((b) => b.toLowerCase() === s) ||
+    // Plural / singular forms such as "Corinthian", "Psalm"
+    BOOKS.map((b) => b.replace(/^[1-3] /, '')).find((b) => b.toLowerCase() === s || b.toLowerCase() === `${s}s`);
+  if (!base) return -1;
+  return BOOKS.findIndex((b) => b === (num ? `${num} ${base}` : base));
+}
+
+/** Split "1 John 3:16-18" into { book, bookIndex, chapter, verse }. */
+export function parseReference(ref) {
+  const m = String(ref).trim().match(/^(.+?)\s*(\d+)(?::(\d+))?/);
+  if (!m) return { book: ref, bookIndex: -1, chapter: 0, verse: 0 };
+  // "1 John 3:16": the leading "1" belongs to the book, not the chapter.
+  let book = m[1];
+  let rest = String(ref).trim().slice(book.length).trim();
+  if (/^[1-3]$/.test(book.trim()) || !book.trim()) {
+    const again = String(ref).trim().match(/^([1-3]\s*[A-Za-z][A-Za-z .]*?)\s*(\d+)(?::(\d+))?/);
+    if (again) { book = again[1]; rest = String(ref).trim().slice(book.length).trim(); }
+  }
+  const cv = rest.match(/^(\d+)(?::(\d+))?/) || [];
+  return {
+    book: book.trim(),
+    bookIndex: bookIndex(book),
+    chapter: Number(cv[1] || 0),
+    verse: Number(cv[2] || 0),
+  };
+}
+
+/** Compare two references in Bible order (unknown books go last, alphabetically). */
+export function compareReferences(a, b) {
+  const pa = parseReference(a);
+  const pb = parseReference(b);
+  const ia = pa.bookIndex < 0 ? 999 : pa.bookIndex;
+  const ib = pb.bookIndex < 0 ? 999 : pb.bookIndex;
+  return ia - ib || (ia === 999 && pa.book.localeCompare(pb.book)) ||
+    pa.chapter - pb.chapter || pa.verse - pb.verse || String(a).localeCompare(String(b));
+}
+
+/** Unique references in Bible order. */
+export function sortReferences(refs) {
+  return [...new Set(refs.map((r) => String(r).replace(/\s+/g, ' ').trim()).filter(Boolean))].sort(compareReferences);
+}
