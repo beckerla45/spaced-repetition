@@ -28,7 +28,7 @@ The app has six tabs along the bottom.
 | **Review** | Shows each due item's prompt. Tap **Show answer**, then grade how well you remembered it: **Again** (forgot), **Hard**, **Good** or **Easy**. Each button shows when you'll see the item next. Pick a deck to study only that deck. **Undo last answer** reverses a mis-tap. |
 | **Add** | Choose **Verse** (see [below](#memorizing-bible-verses)) or **Question & answer**. For a question, add one item (prompt, answer, optional notes, deck, tags), optionally with its reverse. **Add many at once** takes one item per line, with prompt and answer separated by a tab, ` \| `, ` :: ` or ` = `, so two columns pasted from a spreadsheet work. |
 | **Library** | Search, filter by deck and sort all items (by due date, error rate, interval, newest or A–Z). Each item shows its status, interval, review count, error rate and a progress bar. Tap an item to edit it, see its history, suspend it, reset its progress or delete it. |
-| **Verses** | Every verse reference in your library, in Bible order (Genesis to Revelation, then by chapter and verse). Only the references are listed. |
+| **Verses** | Browse your verses like a Bible: pick a book, then a chapter, to see the saved verses from that chapter. **All** lists every reference in Bible order. |
 | **Stats** | Totals, items due, accuracy today and overall, your daily streak, how many items are new, learning, young or mastered, a 14-day forecast of upcoming reviews, a 30-day review history, a per-deck table and your hardest items. |
 | **Settings** | New items per day, backup export and import, CSV export, sync setup, and erasing data on this device. |
 
@@ -48,7 +48,16 @@ Scheduling: *Got it* without a hint counts as **Good**, *Got it* after a hint co
 
 **Verses page**
 
-The **Verses** tab lists every reference in your library in Bible order. It understands full book names and common abbreviations (`Ps`, `Isa`, `Matt`, `1 Jn`, `II Tim`, `Song of Solomon` and so on). A reference that appears more than once, for example in two translations, is listed once. Books it doesn't recognise go at the end.
+The **Verses** tab works like a Bible's navigation:
+
+- **Book:** all 66 books as colour-coded buttons (Old Testament above the line, New Testament below), grouped by kind: law, history, wisdom, major and minor prophets; gospels, Acts, Paul's letters to churches, letters to people, general letters. Books with no saved verses are greyed out, and the others show how many verses you have.
+- **Chapter:** every chapter of the chosen book, with chapters that have no saved verses greyed out.
+- **Verses:** the saved verses from that chapter in verse order, with reference, translation, prompt and text. Tap one to edit it.
+- **All:** every reference in your library in Bible order.
+
+Tap the title (for example "Romans 13") to go back to the books.
+
+The app understands full book names and common abbreviations (`Ps`, `Isa`, `Matt`, `1 Jn`, `II Tim`, `Song of Solomon` and so on). In the **All** list, a reference that appears more than once, for example in two translations, is listed once. Books it doesn't recognise go at the end, and in a separate row of the Book view. One-chapter books (Obadiah, Philemon, 2 John, 3 John, Jude) can be written without a chapter, as in `Jude 24`.
 
 **Adding verses**
 
@@ -207,6 +216,11 @@ tests/                Node tests
 ```
 
 ## Changelog
+
+### 0.4.0 (2026-12-19)
+
+- Verses tab redesigned as Bible-style navigation: Book → Chapter → Verses, with books and chapters that have no saved verses greyed out. The plain list is still available under **All**.
+- References to one-chapter books without a chapter number (`Jude 24`) are now accepted.
 
 ### 0.3.0 (2026-12-19)
 

@@ -33,7 +33,9 @@ export function hintFor(text) {
 }
 
 // "Romans 13:14", "1 John 3:16-18", "John 16:24", "Song of Songs 2:4"
-const REF = String.raw`((?:[1-3]\s*)?[A-Za-z][A-Za-z .']*?\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?)`;
+// One-chapter books may be cited without a chapter: "Jude 24", "3 John 4", "Philemon 6".
+const REF = String.raw`((?:[1-3]\s*)?[A-Za-z][A-Za-z .']*?\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?` +
+  String.raw`|(?:Obadiah|Obad|Philemon|Philem|Phlm|Phm|Jude|[23]\s*(?:John|Jn|Jhn))\.?\s+\d+(?:\s*[-–]\s*\d+)?)`;
 // "NIV", "NLT", "ESV", "NKJV", "NASB95" ...
 const TRANSLATION = String.raw`(?:\s+\(?([A-Z]{2,6}\d{0,2})\)?(?=\s|$))?`;
 const VERSE_RE = new RegExp(`^${REF}${TRANSLATION}\\s*(.*)$`);
@@ -111,6 +113,34 @@ export const BOOKS = [
   '3 John', 'Jude', 'Revelation',
 ];
 
+/** Number of chapters in each book, same order as BOOKS. */
+export const CHAPTERS = [
+  50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31, 12, 8, 66, 52, 5, 48, 12,
+  14, 3, 9, 1, 4, 7, 3, 3, 3, 2, 14, 4,
+  28, 16, 24, 21, 28, 16, 16, 13, 6, 6, 4, 4, 5, 3, 6, 4, 3, 1, 13, 5, 5, 3, 5, 1, 1, 1, 22,
+];
+
+/** Short labels for the book grid, same order as BOOKS. */
+export const BOOK_ABBR = [
+  'GEN', 'EX', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RTH', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH',
+  'EST', 'JOB', 'PSA', 'PRV', 'ECC', 'SOS', 'ISA', 'JER', 'LAM', 'EZE', 'DAN', 'HOS', 'JOE', 'AMO', 'OBD', 'JON',
+  'MIC', 'NAH', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL',
+  'MAT', 'MRK', 'LUK', 'JN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI',
+  'TIT', 'PHM', 'HEB', 'JAM', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD', 'REV',
+];
+
+/**
+ * Colour group of each book (0-4), used to colour the book grid.
+ * Old Testament: law, history, wisdom, major prophets, minor prophets.
+ * New Testament: gospels, Acts, Paul's letters to churches, letters to people, general letters.
+ */
+export function bookGroup(index) {
+  const starts = index < 39 ? [0, 5, 17, 22, 27] : [39, 43, 44, 53, 57];
+  let g = 0;
+  starts.forEach((start, i) => { if (index >= start) g = i; });
+  return g;
+}
+
 // Other names and common abbreviations, mapped to the names above.
 const ALIASES = {
   gen: 'Genesis', ge: 'Genesis', gn: 'Genesis', ex: 'Exodus', exod: 'Exodus', exo: 'Exodus',
@@ -174,9 +204,14 @@ export function parseReference(ref) {
     if (again) { book = again[1]; rest = String(ref).trim().slice(book.length).trim(); }
   }
   const cv = rest.match(/^(\d+)(?::(\d+))?/) || [];
+  const idx = bookIndex(book);
+  // One-chapter books are often cited without a chapter: "Jude 24" means Jude 1:24.
+  if (idx >= 0 && CHAPTERS[idx] === 1 && cv[1] && !cv[2]) {
+    return { book: book.trim(), bookIndex: idx, chapter: 1, verse: Number(cv[1]) };
+  }
   return {
     book: book.trim(),
-    bookIndex: bookIndex(book),
+    bookIndex: idx,
     chapter: Number(cv[1] || 0),
     verse: Number(cv[2] || 0),
   };
