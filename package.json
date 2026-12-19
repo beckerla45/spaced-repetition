@@ -1,0 +1,11 @@
+{
+  "name": "spaced-repetition",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phone- and laptop-friendly spaced repetition app",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8000"
+  }
+}

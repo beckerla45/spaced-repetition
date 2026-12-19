@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f5d8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Recall" />
+  <title>Spaced Repetition</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Spaced Repetition</h1>
+    <span id="due-badge" class="badge" title="Items due now">0 due</span>
+  </header>
+
+  <main>
+    <!-- Review -->
+    <section id="view-review" class="view" aria-labelledby="tab-review">
+      <div class="row">
+        <label class="inline">Deck
+          <select id="review-deck"></select>
+        </label>
+        <span id="review-counts" class="muted"></span>
+      </div>
+
+      <div id="review-empty" class="empty hidden">
+        <p class="big">Nothing due right now.</p>
+        <p id="review-next" class="muted"></p>
+        <button id="review-ahead" class="secondary hidden">Review ahead anyway</button>
+      </div>
+
+      <div id="review-card" class="card hidden">
+        <div class="card-meta"><span id="card-deck"></span><span id="card-status"></span></div>
+        <div id="card-front" class="card-front"></div>
+        <div id="card-back-wrap" class="hidden">
+          <hr />
+          <div id="card-back" class="card-back"></div>
+          <div id="card-notes" class="card-notes muted"></div>
+        </div>
+      </div>
+
+      <div id="review-actions" class="hidden">
+        <button id="show-answer" class="primary wide">Show answer <kbd>Space</kbd></button>
+        <div id="grade-buttons" class="grades hidden">
+          <button data-grade="0" class="grade again">Again<small></small></button>
+          <button data-grade="1" class="grade hard">Hard<small></small></button>
+          <button data-grade="2" class="grade good">Good<small></small></button>
+          <button data-grade="3" class="grade easy">Easy<small></small></button>
+        </div>
+        <button id="undo" class="link hidden">Undo last answer</button>
+      </div>
+    </section>
+
+    <!-- Add -->
+    <section id="view-add" class="view hidden" aria-labelledby="tab-add">
+      <form id="add-form" class="stack">
+        <label>Prompt (front)<textarea id="add-front" rows="2" required></textarea></label>
+        <label>Answer (back)<textarea id="add-back" rows="3" required></textarea></label>
+        <label>Notes (optional)<textarea id="add-notes" rows="2"></textarea></label>
+        <div class="row">
+          <label>Deck<input id="add-deck" list="deck-list" placeholder="General" /></label>
+          <label>Tags<input id="add-tags" placeholder="comma, separated" /></label>
+        </div>
+        <label class="inline"><input type="checkbox" id="add-reverse" /> Also add the reverse (answer → prompt)</label>
+        <button class="primary" type="submit">Add item</button>
+        <p id="add-msg" class="msg" role="status"></p>
+      </form>
+
+      <details class="stack">
+        <summary>Add many at once</summary>
+        <p class="muted">One item per line. Separate prompt and answer with a tab, <code> | </code>, <code> :: </code> or <code> = </code>. Pasting two columns from a spreadsheet works.</p>
+        <textarea id="bulk-text" rows="8" placeholder="bonjour | hello&#10;merci | thank you"></textarea>
+        <div class="row">
+          <label>Deck<input id="bulk-deck" list="deck-list" placeholder="General" /></label>
+          <button id="bulk-add" class="primary" type="button">Add all</button>
+        </div>
+        <p id="bulk-msg" class="msg" role="status"></p>
+      </details>
+      <datalist id="deck-list"></datalist>
+    </section>
+
+    <!-- Library -->
+    <section id="view-library" class="view hidden" aria-labelledby="tab-library">
+      <div class="row">
+        <input id="lib-search" type="search" placeholder="Search items" />
+        <select id="lib-deck"></select>
+        <select id="lib-sort">
+          <option value="due">Sort: due date</option>
+          <option value="error">Sort: error rate</option>
+          <option value="interval">Sort: interval</option>
+          <option value="created">Sort: newest</option>
+          <option value="alpha">Sort: A–Z</option>
+        </select>
+      </div>
+      <p id="lib-count" class="muted"></p>
+      <ul id="lib-list" class="item-list"></ul>
+    </section>
+
+    <!-- Stats -->
+    <section id="view-stats" class="view hidden" aria-labelledby="tab-stats">
+      <div id="stats-tiles" class="tiles"></div>
+      <h2>Due over the next 14 days</h2>
+      <div id="stats-forecast" class="bars"></div>
+      <h2>Reviews over the last 30 days</h2>
+      <div id="stats-history" class="bars"></div>
+      <h2>By deck</h2>
+      <table id="stats-decks" class="table"></table>
+      <h2>Hardest items</h2>
+      <ul id="stats-hardest" class="item-list compact"></ul>
+    </section>
+
+    <!-- Settings -->
+    <section id="view-settings" class="view hidden" aria-labelledby="tab-settings">
+      <h2>Study</h2>
+      <div class="stack">
+        <label>New items per day<input id="set-new-limit" type="number" min="0" max="999" /></label>
+      </div>
+
+      <h2>Backup</h2>
+      <p class="muted">Your data lives in this browser on this device. Export a backup now and then, or turn on sync below.</p>
+      <div class="row wrap">
+        <button id="export-json" class="secondary">Export backup (JSON)</button>
+        <button id="export-csv" class="secondary">Export items (CSV)</button>
+        <label class="button secondary">Import backup<input id="import-json" type="file" accept=".json,application/json" hidden /></label>
+      </div>
+      <p id="backup-msg" class="msg" role="status"></p>
+
+      <h2>Sync between phone and laptop</h2>
+      <p class="muted">Sync keeps a copy of your data in a private GitHub Gist. Create a GitHub token with only the <b>gist</b> permission, paste it here on each device, and use the same Gist ID on every device. Leave the Gist ID empty on the first device and one is created for you.</p>
+      <div class="stack">
+        <label>GitHub token<input id="sync-token" type="password" autocomplete="off" placeholder="ghp_... or github_pat_..." /></label>
+        <label>Gist ID<input id="sync-gist" autocomplete="off" placeholder="created on first sync" /></label>
+        <label class="inline"><input type="checkbox" id="sync-auto" /> Sync automatically when the app opens and after reviewing</label>
+        <div class="row">
+          <button id="sync-save" class="secondary">Save</button>
+          <button id="sync-now" class="primary">Sync now</button>
+        </div>
+        <p id="sync-msg" class="msg" role="status"></p>
+      </div>
+
+      <h2>Danger zone</h2>
+      <button id="erase-all" class="danger">Erase all data on this device</button>
+      <p class="muted small">Version <span id="app-version"></span></p>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <button id="tab-review" data-view="review" class="active" role="tab">Review</button>
+    <button id="tab-add" data-view="add" role="tab">Add</button>
+    <button id="tab-library" data-view="library" role="tab">Library</button>
+    <button id="tab-stats" data-view="stats" role="tab">Stats</button>
+    <button id="tab-settings" data-view="settings" role="tab">Settings</button>
+  </nav>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form" method="dialog" class="stack">
+      <h2>Edit item</h2>
+      <label>Prompt (front)<textarea id="edit-front" rows="2" required></textarea></label>
+      <label>Answer (back)<textarea id="edit-back" rows="3" required></textarea></label>
+      <label>Notes<textarea id="edit-notes" rows="2"></textarea></label>
+      <div class="row">
+        <label>Deck<input id="edit-deck" list="deck-list" /></label>
+        <label>Tags<input id="edit-tags" /></label>
+      </div>
+      <label class="inline"><input type="checkbox" id="edit-suspended" /> Suspended (skip in reviews)</label>
+      <div id="edit-stats" class="muted small"></div>
+      <div class="row wrap">
+        <button value="save" class="primary">Save</button>
+        <button value="cancel" type="button" id="edit-cancel" class="secondary">Cancel</button>
+        <button value="reset" type="button" id="edit-reset" class="secondary">Reset progress</button>
+        <button value="delete" type="button" id="edit-delete" class="danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
