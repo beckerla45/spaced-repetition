@@ -79,10 +79,10 @@
         <form id="verse-form" class="stack">
           <label>Prompt<input id="verse-prompt" required placeholder="e.g. Assurance of Answered Prayer" /></label>
           <div class="row">
-            <label>Reference<input id="verse-ref" required placeholder="John 16:24" /></label>
+            <label>Reference<input id="verse-ref" required placeholder="John 16:24 or Romans 5:8-9" /></label>
             <label>Translation<input id="verse-trans" placeholder="NLT" /></label>
           </div>
-          <label>Verse text<textarea id="verse-text" rows="4" required></textarea></label>
+          <label>Verse or passage text<textarea id="verse-text" rows="5" required></textarea></label>
           <label>Deck<input id="verse-deck" list="deck-list" placeholder="Memory verses" /></label>
           <button class="primary" type="submit">Add verse</button>
           <p id="verse-msg" class="msg" role="status"></p>
@@ -90,7 +90,7 @@
 
         <details class="stack" open>
           <summary>Paste a list of verses</summary>
-          <p class="muted">Put each prompt on its own line, followed by a line with the reference, translation and text. Bullets, [[links]] and [24]-style verse numbers are cleaned up for you.</p>
+          <p class="muted">Put each prompt on its own line, then the reference and translation (for example <code>Romans 5:8-9 NIV</code>), then the text, either on the same line or on the lines below. Passages of several verses work. Bullets, [[links]] and [9]-style verse numbers are cleaned up for you, and a prompt with no reference under it is skipped.</p>
           <textarea id="verse-bulk" rows="8" placeholder="* Jesus my armor&#10;   * Romans 13:14 NIV Rather, clothe yourselves with the Lord Jesus Christ, ..."></textarea>
           <div class="row">
             <label>Deck<input id="verse-bulk-deck" list="deck-list" placeholder="Memory verses" /></label>
