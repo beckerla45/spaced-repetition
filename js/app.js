@@ -12,7 +12,7 @@ import {
   BOOKS, BOOK_ABBR, CHAPTERS, bookGroup,
 } from './verse.js';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 const LEARN_AHEAD_MS = 20 * 60 * 1000; // show "Again" items early when nothing else is left
 
 const $ = (id) => document.getElementById(id);
@@ -327,7 +327,7 @@ async function addVerseList(text, deck, msgId) {
   const dupes = verses.length - fresh.length;
   setMsg(msgId, `Added ${fresh.length} verse${fresh.length === 1 ? '' : 's'}.` +
     (dupes ? ` ${dupes} already in your library.` : '') +
-    (skipped.length ? ` Couldn't read: ${skipped.join('; ')}` : ''), skipped.length > 0 && !fresh.length);
+    (skipped.length ? ` Skipped: ${skipped.join('; ')}.` : ''), skipped.length > 0 && !fresh.length);
   return { added: fresh.length, skipped };
 }
 

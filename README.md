@@ -63,12 +63,17 @@ The app understands full book names and common abbreviations (`Ps`, `Isa`, `Matt
 
 - **Add → Verse** has a form for one verse.
 - **Paste a list of verses** accepts the format below, straight from a notes app. Bullets, `[[wiki links]]` and `[24]`-style verse numbers are removed, and verses already in your library are skipped.
+- **Passages** of two or more verses work the same way. Use a range in the reference (`Romans 5:8-9`), and put the text either on the reference line or on the lines below it. A text line belongs to the verse above it unless it starts with a bullet or is indented no further than the prompt. A blank line also ends a verse.
+- A prompt with no reference under it (for example the start of the next item, pasted by accident) is skipped, and the app tells you which lines it skipped.
 
   ```
   * Jesus my armor
      * Romans 13:14 NIV Rather, clothe yourselves with the Lord Jesus Christ, ...
   * Assurance of Answered Prayer
      * [[John 16]]:24 NLT [24] You haven’t done this before. ...
+  - Assurance of Sanctification
+      - Romans 5:8-9 NIV
+        But God demonstrates his own love for us in this: ... [9] Since we have now been justified ...
   ```
 
   A single line in the form `Prompt | Romans 13:14 NIV text` also works.
@@ -216,6 +221,11 @@ tests/                Node tests
 ```
 
 ## Changelog
+
+### 0.5.0 (2026-12-19)
+
+- Multi-verse passages: a reference on its own line (`Romans 5:8-9 NIV`) with the text on the following lines, including text that runs over several lines.
+- Prompts without a reference, and references without text, are skipped and listed in the message after adding.
 
 ### 0.4.0 (2026-12-19)
 

@@ -46,7 +46,7 @@ test('parseVerseList accepts one-line "prompt | verse" and reports leftovers', (
   const { verses, skipped } = parseVerseList('Shepherd | Psalm 23:1 NIV The Lord is my shepherd\nDangling prompt');
   assert.equal(verses.length, 1);
   assert.equal(verses[0].prompt, 'Shepherd');
-  assert.deepEqual(skipped, ['Dangling prompt']);
+  assert.deepEqual(skipped, ['Dangling prompt (no reference below it)']);
 });
 
 test('verseBack', () => {
@@ -97,4 +97,40 @@ test('one-chapter books can be cited without a chapter', () => {
   assert.deepEqual(parseReference('Jude 1:24'), { book: 'Jude', bookIndex: 64, chapter: 1, verse: 24 });
   assert.deepEqual(parseVerseLine('3 John 4 NIV I have no greater joy'), { reference: '3 John 4', translation: 'NIV', text: 'I have no greater joy' });
   assert.equal(parseVerseLine('Top 10 verses about love'), null);
+});
+
+test('passages: reference on its own line, text below, stray prompt skipped', () => {
+  const input = [
+    '-  Assurance of Sanctification',
+    '    - Romans 5:8-9 NIV ',
+    '      But God demonstrates his own love for us in this: While we were still sinners, Christ died for us. [9] Since we have now been justified by his blood, how much more shall we be saved from God’s wrath through him!',
+    '- assurance of victory',
+  ].join('\n');
+  const { verses, skipped } = parseVerseList(input);
+  assert.equal(verses.length, 1);
+  assert.equal(verses[0].prompt, 'Assurance of Sanctification');
+  assert.equal(verses[0].reference, 'Romans 5:8-9');
+  assert.equal(verses[0].translation, 'NIV');
+  assert.ok(verses[0].text.startsWith('But God demonstrates'));
+  assert.ok(verses[0].text.includes('for us. Since we have'));
+  assert.deepEqual(skipped, ['assurance of victory (no reference below it)']);
+  assert.deepEqual(parseReference('Romans 5:8-9'), { book: 'Romans', bookIndex: 44, chapter: 5, verse: 8 });
+});
+
+test('passages: text over several lines, mixed with single-line verses', () => {
+  const input = [
+    '* One',
+    '   * John 3:16-17 ESV For God so loved the world,',
+    '     that he gave his only Son.',
+    '     For God did not send his Son into the world to condemn the world.',
+    '* Two',
+    '   * Psalm 23:1-2 KJV',
+    '',
+    '* Three',
+    '   * Isaiah 40:31 NLT But those who trust in the Lord will find new strength.',
+  ].join('\n');
+  const { verses, skipped } = parseVerseList(input);
+  assert.deepEqual(verses.map((v) => v.prompt), ['One', 'Three']);
+  assert.equal(verses[0].text, 'For God so loved the world, that he gave his only Son. For God did not send his Son into the world to condemn the world.');
+  assert.deepEqual(skipped, ['Psalm 23:1-2 (no verse text)']);
 });

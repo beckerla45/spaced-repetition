@@ -51,46 +51,94 @@ export function parseVerseLine(line) {
   };
 }
 
-const stripBullet = (line) => line.replace(/^\s*(?:[*•\-–]|\d+[.)])\s+/, '').trim();
+const BULLET = /^\s*(?:[*•\-–]|\d+[.)])\s+/;
+const stripBullet = (line) => line.replace(BULLET, '').trim();
+const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+
+/** "Romans 5:8-9 NIV" on its own line (no text yet), or null. */
+export function parseReferenceLine(line) {
+  const m = cleanText(line).match(VERSE_RE);
+  if (!m || m[3].trim()) return null;
+  return { reference: m[1].replace(/\s+/g, ' ').trim(), translation: m[2] || '', text: '' };
+}
 
 /**
- * Parse a pasted list. Each verse line (reference, translation, text) is paired
- * with the non-verse line before it, which becomes the prompt:
+ * Parse a pasted list. Each verse is paired with the non-verse line before it,
+ * which becomes the prompt. The text can follow the reference on the same line
+ * or on the lines below it, so multi-verse passages work:
  *
  *   * Jesus my armor
  *      * Romans 13:14 NIV Rather, clothe yourselves ...
+ *   - Assurance of Sanctification
+ *       - Romans 5:8-9 NIV
+ *         But God demonstrates his own love for us in this: ... [9] Since we have ...
  *
- * A single line "Prompt | Romans 13:14 NIV text" also works.
+ * A text line continues the verse above it unless it starts with a bullet or is
+ * indented no further than the prompt (then it is the next prompt). A blank line
+ * ends a verse. A single line "Prompt | Romans 13:14 NIV text" also works.
  */
 export function parseVerseList(text) {
   const verses = [];
   const skipped = [];
-  let prompt = null;
+  let prompt = null; // { text, indent }
+  let current = null; // verse being collected: { prompt, reference, translation, text, promptIndent }
+
+  const finish = () => {
+    if (!current) return;
+    if (current.text) {
+      const { promptIndent, ...v } = current;
+      verses.push({ ...v, text: cleanText(v.text) });
+    } else {
+      skipped.push(`${current.reference} (no verse text)`);
+    }
+    current = null;
+  };
+  const setPrompt = (line, indent) => {
+    if (prompt) skipped.push(`${prompt.text} (no reference below it)`);
+    prompt = { text: cleanText(line), indent };
+  };
+
   for (const raw of String(text).split(/\r?\n/)) {
     const line = stripBullet(raw);
-    if (!line) continue;
+    if (!line) { finish(); continue; }
+    const bulleted = BULLET.test(raw);
+    const indent = indentOf(raw);
+
     const pipe = line.split(/\s+\|\s+/);
     if (pipe.length === 2) {
-      const v = parseVerseLine(pipe[1]);
+      const v = parseVerseLine(pipe[1]) || parseReferenceLine(pipe[1]);
       if (v) {
-        if (prompt) skipped.push(prompt);
-        verses.push({ prompt: cleanText(pipe[0]), ...v });
+        finish();
+        if (prompt) skipped.push(`${prompt.text} (no reference below it)`);
         prompt = null;
+        current = { prompt: cleanText(pipe[0]), ...v, promptIndent: indent };
         continue;
       }
     }
-    const v = parseVerseLine(line);
-    if (v && prompt) {
-      verses.push({ prompt, ...v });
-      prompt = null;
-    } else if (v) {
-      skipped.push(`${line} (no prompt line above it)`);
+
+    const v = parseVerseLine(line) || parseReferenceLine(line);
+    if (v) {
+      finish();
+      if (prompt) {
+        current = { prompt: prompt.text, ...v, promptIndent: prompt.indent };
+        prompt = null;
+      } else {
+        skipped.push(`${v.reference} (no prompt line above it)`);
+      }
+      continue;
+    }
+
+    // Plain text: more of the current verse, or the next prompt.
+    const continues = current && (!current.text || (!bulleted && indent > current.promptIndent));
+    if (continues) {
+      current.text = `${current.text} ${line}`.trim();
     } else {
-      if (prompt) skipped.push(prompt);
-      prompt = cleanText(line);
+      finish();
+      setPrompt(line, indent);
     }
   }
-  if (prompt) skipped.push(prompt);
+  finish();
+  if (prompt) skipped.push(`${prompt.text} (no reference below it)`);
   return { verses, skipped };
 }
 
