@@ -38,8 +38,11 @@
       <div id="review-card" class="card hidden">
         <div class="card-meta"><span id="card-deck"></span><span id="card-status"></span></div>
         <div id="card-front" class="card-front"></div>
+        <div id="card-instruction" class="card-instruction muted hidden">Recall the reference and the verse.</div>
+        <div id="card-hint" class="card-hint hidden"></div>
         <div id="card-back-wrap" class="hidden">
           <hr />
+          <div id="card-ref" class="card-ref hidden"></div>
           <div id="card-back" class="card-back"></div>
           <div id="card-notes" class="card-notes muted"></div>
         </div>
@@ -53,12 +56,52 @@
           <button data-grade="2" class="grade good">Good<small></small></button>
           <button data-grade="3" class="grade easy">Easy<small></small></button>
         </div>
+        <div id="verse-start" class="pair hidden">
+          <button id="verse-hint" class="secondary">Hint <kbd>H</kbd></button>
+          <button id="verse-know" class="primary">I know it <kbd>Space</kbd></button>
+        </div>
+        <div id="verse-grades" class="pair hidden">
+          <button id="verse-missed" class="grade again">Missed it<small></small></button>
+          <button id="verse-got" class="grade good">Got it<small></small></button>
+        </div>
         <button id="undo" class="link hidden">Undo last answer</button>
       </div>
     </section>
 
     <!-- Add -->
     <section id="view-add" class="view hidden" aria-labelledby="tab-add">
+      <div class="segmented" role="tablist">
+        <button type="button" data-addtype="verse" class="active">Verse</button>
+        <button type="button" data-addtype="basic">Question &amp; answer</button>
+      </div>
+
+      <div id="add-verse-section">
+        <form id="verse-form" class="stack">
+          <label>Prompt<input id="verse-prompt" required placeholder="e.g. Assurance of Answered Prayer" /></label>
+          <div class="row">
+            <label>Reference<input id="verse-ref" required placeholder="John 16:24" /></label>
+            <label>Translation<input id="verse-trans" placeholder="NLT" /></label>
+          </div>
+          <label>Verse text<textarea id="verse-text" rows="4" required></textarea></label>
+          <label>Deck<input id="verse-deck" list="deck-list" placeholder="Memory verses" /></label>
+          <button class="primary" type="submit">Add verse</button>
+          <p id="verse-msg" class="msg" role="status"></p>
+        </form>
+
+        <details class="stack" open>
+          <summary>Paste a list of verses</summary>
+          <p class="muted">Put each prompt on its own line, followed by a line with the reference, translation and text. Bullets, [[links]] and [24]-style verse numbers are cleaned up for you.</p>
+          <textarea id="verse-bulk" rows="8" placeholder="* Jesus my armor&#10;   * Romans 13:14 NIV Rather, clothe yourselves with the Lord Jesus Christ, ..."></textarea>
+          <div class="row">
+            <label>Deck<input id="verse-bulk-deck" list="deck-list" placeholder="Memory verses" /></label>
+            <button id="verse-bulk-add" class="primary" type="button">Add verses</button>
+          </div>
+          <p id="verse-bulk-msg" class="msg" role="status"></p>
+          <button id="starter-verses" class="secondary" type="button">Load the starter verses (3)</button>
+        </details>
+      </div>
+
+      <div id="add-basic-section" class="hidden">
       <form id="add-form" class="stack">
         <label>Prompt (front)<textarea id="add-front" rows="2" required></textarea></label>
         <label>Answer (back)<textarea id="add-back" rows="3" required></textarea></label>
@@ -82,6 +125,7 @@
         </div>
         <p id="bulk-msg" class="msg" role="status"></p>
       </details>
+      </div>
       <datalist id="deck-list"></datalist>
     </section>
 
@@ -162,7 +206,14 @@
     <form id="edit-form" method="dialog" class="stack">
       <h2>Edit item</h2>
       <label>Prompt (front)<textarea id="edit-front" rows="2" required></textarea></label>
-      <label>Answer (back)<textarea id="edit-back" rows="3" required></textarea></label>
+      <div id="edit-verse-fields" class="stack hidden">
+        <div class="row">
+          <label>Reference<input id="edit-ref" /></label>
+          <label>Translation<input id="edit-trans" /></label>
+        </div>
+        <label>Verse text<textarea id="edit-text" rows="4"></textarea></label>
+      </div>
+      <label id="edit-back-label">Answer (back)<textarea id="edit-back" rows="3"></textarea></label>
       <label>Notes<textarea id="edit-notes" rows="2"></textarea></label>
       <div class="row">
         <label>Deck<input id="edit-deck" list="deck-list" /></label>

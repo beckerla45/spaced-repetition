@@ -7,6 +7,7 @@ A small app for memorizing things with **expanding-interval spaced repetition**.
 ## Contents
 
 - [Using the app](#using-the-app)
+- [Memorizing Bible verses](#memorizing-bible-verses)
 - [Installing on your phone or laptop](#installing-on-your-phone-or-laptop)
 - [How the scheduling works](#how-the-scheduling-works)
 - [The database](#the-database)
@@ -25,12 +26,39 @@ The app has five tabs along the bottom.
 | Tab | What it does |
 | --- | --- |
 | **Review** | Shows each due item's prompt. Tap **Show answer**, then grade how well you remembered it: **Again** (forgot), **Hard**, **Good** or **Easy**. Each button shows when you'll see the item next. Pick a deck to study only that deck. **Undo last answer** reverses a mis-tap. |
-| **Add** | Add one item (prompt, answer, optional notes, deck, tags), optionally with its reverse. **Add many at once** takes one item per line, with prompt and answer separated by a tab, ` \| `, ` :: ` or ` = `, so two columns pasted from a spreadsheet work. |
+| **Add** | Choose **Verse** (see [below](#memorizing-bible-verses)) or **Question & answer**. For a question, add one item (prompt, answer, optional notes, deck, tags), optionally with its reverse. **Add many at once** takes one item per line, with prompt and answer separated by a tab, ` \| `, ` :: ` or ` = `, so two columns pasted from a spreadsheet work. |
 | **Library** | Search, filter by deck and sort all items (by due date, error rate, interval, newest or A–Z). Each item shows its status, interval, review count, error rate and a progress bar. Tap an item to edit it, see its history, suspend it, reset its progress or delete it. |
 | **Stats** | Totals, items due, accuracy today and overall, your daily streak, how many items are new, learning, young or mastered, a 14-day forecast of upcoming reviews, a 30-day review history, a per-deck table and your hardest items. |
 | **Settings** | New items per day, backup export and import, CSV export, sync setup, and erasing data on this device. |
 
-Keyboard shortcuts on a laptop: **Space** or **Enter** shows the answer, **1–4** grade Again, Hard, Good and Easy, **Space** after the answer is shown means Good, and **Ctrl/Cmd+Z** undoes the last answer.
+Keyboard shortcuts on a laptop (for verses, see below): **Space** or **Enter** shows the answer, **1–4** grade Again, Hard, Good and Easy, **Space** after the answer is shown means Good, and **Ctrl/Cmd+Z** undoes the last answer.
+
+## Memorizing Bible verses
+
+A **verse** item has four parts: a **prompt** (a theme such as "Assurance of Answered Prayer"), the **reference** (John 16:24), the **translation** (NLT) and the **text**.
+
+**Reviewing a verse**
+
+1. You see the prompt. Try to recall the reference and the whole verse.
+2. Tap **I know it** if you can, or **Hint** if you're stuck. The hint is the first letter of every word, with capitals and punctuation kept, for example `R, c y w t L J C, a d n t a h t g t d o t f.`
+3. The reference, translation and text are revealed so you can check yourself. Tap **Got it** or **Missed it**.
+
+Scheduling: *Got it* without a hint counts as **Good**, *Got it* after a hint counts as **Hard** (the interval grows more slowly), and *Missed it* counts as **Again**. The app counts how often you needed a hint for each verse and records it in the review log. Keyboard: **H** for hint, **Space** to reveal, then **Space** or **2** for Got it and **1** for Missed it.
+
+**Adding verses**
+
+- **Add → Verse** has a form for one verse.
+- **Paste a list of verses** accepts the format below, straight from a notes app. Bullets, `[[wiki links]]` and `[24]`-style verse numbers are removed, and verses already in your library are skipped.
+
+  ```
+  * Jesus my armor
+     * Romans 13:14 NIV Rather, clothe yourselves with the Lord Jesus Christ, ...
+  * Assurance of Answered Prayer
+     * [[John 16]]:24 NLT [24] You haven’t done this before. ...
+  ```
+
+  A single line in the form `Prompt | Romans 13:14 NIV text` also works.
+- **Load the starter verses** adds the verses in [`decks/memory-verses.txt`](decks/memory-verses.txt). Add verses to that file to make them available on every device.
 
 ## Installing on your phone or laptop
 
@@ -72,7 +100,10 @@ Data is stored in the browser's built-in database (IndexedDB), in a database cal
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique id |
-| `front`, `back`, `notes` | Prompt, answer and optional notes |
+| `type` | `verse` or `basic` (question and answer) |
+| `front`, `back`, `notes` | Prompt, answer and optional notes. For verses, `back` is the reference, translation and text combined |
+| `reference`, `translation`, `text` | Verse items only |
+| `hints` | Verse items only: how many reviews used the hint |
 | `deck`, `tags` | Grouping (deck defaults to "General") |
 | `createdAt`, `updatedAt` | Timestamps (ms since 1970) |
 | `interval` | Current interval in days (0 = new or just forgotten) |
@@ -100,6 +131,7 @@ The **error rate** shown in the app is `(reviews − correct) / reviews`.
 | `prevEase`, `newEase` | Ease before and after |
 | `elapsedDays` | Days since the previous review |
 | `responseMs` | Time from seeing the prompt to answering |
+| `hintUsed` | Verse items only: whether the hint was shown |
 
 The log is never rewritten (except by Undo), so it can be used later to analyse your memory or to try other scheduling algorithms.
 
@@ -147,7 +179,7 @@ To run the tests (Node 20 or later):
 npm test
 ```
 
-Tests cover the scheduler, the merge logic used by sync and import, and bulk-add parsing. They also run on GitHub Actions for every pull request.
+Tests cover the scheduler, the merge logic used by sync and import, bulk-add parsing, and verse parsing and hints. They also run on GitHub Actions for every pull request.
 
 When changing the app, also bump `APP_VERSION` in `js/app.js` and `CACHE` in `sw.js`, and add an entry to the changelog below.
 
@@ -161,6 +193,8 @@ js/scheduler.js       Expanding-interval scheduling (pure functions)
 js/db.js              IndexedDB database
 js/merge.js           Merging snapshots, parsing bulk input
 js/sync.js            GitHub Gist sync
+js/verse.js           Verse list parsing and first-letter hints
+decks/                Starter decks (memory-verses.txt)
 sw.js                 Service worker for offline use
 manifest.webmanifest  Install-to-home-screen metadata
 icons/                App icons
@@ -168,6 +202,13 @@ tests/                Node tests
 ```
 
 ## Changelog
+
+### 0.2.0 (2026-12-19)
+
+- Verse items: prompt, reference, translation and text.
+- Verse review: Hint (first letter of each word, capitals and punctuation kept) or I know it, then Got it or Missed it. Using a hint schedules the verse as Hard and is counted per verse and in the review log.
+- Paste a list of verses in the bullet format from a notes app; [[links]] and [n] verse numbers are cleaned up and duplicates skipped.
+- Starter deck with the first three memory verses.
 
 ### 0.1.0 (2026-12-19)
 

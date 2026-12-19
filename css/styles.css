@@ -200,3 +200,13 @@ dialog h2 { margin-top: 0; }
 
 details summary { cursor: pointer; margin-top: 24px; font-weight: 600; }
 code { background: var(--border); border-radius: 4px; padding: 0 4px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card-instruction { text-align: center; font-size: 0.85rem; margin-top: 8px; }
+.card-hint { text-align: center; font-size: 1.15rem; margin-top: 16px; padding: 12px; border-radius: 8px; background: var(--bg); letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.card-ref { text-align: center; font-weight: 700; font-size: 1.15rem; margin-bottom: 8px; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+.segmented button { border-radius: 0; background: var(--surface); color: var(--muted); }
+.segmented button.active { background: var(--accent); color: var(--accent-text); }
+
+@media (hover: none) and (pointer: coarse) { kbd { display: none; } }

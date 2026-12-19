@@ -7,8 +7,9 @@ import {
 } from './scheduler.js';
 import { mergeSnapshots, isSnapshot, parseBulk } from './merge.js';
 import { getSyncConfig, setSyncConfig, syncNow } from './sync.js';
+import { hintFor, parseVerseList, verseBack, cleanText } from './verse.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 const LEARN_AHEAD_MS = 20 * 60 * 1000; // show "Again" items early when nothing else is left
 
 const $ = (id) => document.getElementById(id);
@@ -67,6 +68,7 @@ const state = {
   reviewAhead: false,
   undo: null,
   autoSync: false,
+  hintUsed: false,
 };
 
 async function loadItems() {
@@ -152,6 +154,8 @@ function renderReview(forced = null) {
     if (state.undo) $('review-actions').classList.remove('hidden');
     $('show-answer').classList.add('hidden');
     $('grade-buttons').classList.add('hidden');
+    $('verse-start').classList.add('hidden');
+    $('verse-grades').classList.add('hidden');
     return;
   }
 
@@ -164,26 +168,68 @@ function renderReview(forced = null) {
   $('card-back').textContent = item.back;
   $('card-notes').textContent = item.notes || '';
   $('card-back-wrap').classList.add('hidden');
-  $('show-answer').classList.remove('hidden');
+  const verse = item.type === 'verse';
+  state.hintUsed = false;
+  $('card-instruction').classList.toggle('hidden', !verse);
+  $('card-hint').classList.add('hidden');
+  $('card-ref').classList.toggle('hidden', !verse);
+  if (verse) {
+    $('card-ref').textContent = `${item.reference}${item.translation ? ` ${item.translation}` : ''}`;
+    $('card-back').textContent = item.text;
+    $('card-hint').textContent = hintFor(item.text);
+  }
+  $('show-answer').classList.toggle('hidden', verse);
+  $('verse-start').classList.toggle('hidden', !verse);
+  $('verse-hint').disabled = false;
   $('grade-buttons').classList.add('hidden');
+  $('verse-grades').classList.add('hidden');
   document.querySelectorAll('#grade-buttons .grade').forEach((b) => {
     b.querySelector('small').textContent = formatInterval(nextInterval(item, Number(b.dataset.grade)));
   });
   state.shownAt = Date.now();
 }
 
+function showHint() {
+  if (!state.current || state.current.type !== 'verse') return;
+  state.hintUsed = true;
+  $('card-hint').classList.remove('hidden');
+  $('verse-hint').disabled = true;
+  $('verse-know').innerHTML = 'Show answer <kbd>Space</kbd>';
+}
+
+function revealVerse() {
+  const item = state.current;
+  $('card-back-wrap').classList.remove('hidden');
+  $('verse-start').classList.add('hidden');
+  $('verse-grades').classList.remove('hidden');
+  $('verse-know').innerHTML = 'I know it <kbd>Space</kbd>';
+  const got = state.hintUsed ? GRADES.HARD : GRADES.GOOD;
+  $('verse-got').firstChild.textContent = state.hintUsed ? 'Got it with hint' : 'Got it';
+  $('verse-got').querySelector('small').textContent = formatInterval(nextInterval(item, got));
+  $('verse-missed').querySelector('small').textContent = formatInterval(0);
+}
+
 function showAnswer() {
   if (!state.current) return;
+  if (state.current.type === 'verse') return revealVerse();
   $('card-back-wrap').classList.remove('hidden');
   $('show-answer').classList.add('hidden');
   $('grade-buttons').classList.remove('hidden');
 }
 
+function answering() {
+  return !$('grade-buttons').classList.contains('hidden') || !$('verse-grades').classList.contains('hidden');
+}
+
 async function grade(g) {
   const item = state.current;
-  if (!item || $('grade-buttons').classList.contains('hidden')) return;
+  if (!item || !answering()) return;
   const now = Date.now();
   const { item: updated, log } = review(item, g, now, now - state.shownAt);
+  if (item.type === 'verse') {
+    log.hintUsed = state.hintUsed;
+    if (state.hintUsed) updated.hints = (item.hints || 0) + 1;
+  }
   const entry = await db.saveReview(updated, log);
   state.undo = { before: item, reviewId: entry.id, wasNew: log.wasNew };
   if (log.wasNew) state.newToday++;
@@ -205,11 +251,14 @@ async function undoLast() {
 
 // ---------------------------------------------------------------- add
 
-function makeItem({ front, back, notes = '', deck = '', tags = [] }) {
+function makeItem({ front, back, notes = '', deck = '', tags = [], type = 'basic', reference, translation, text }) {
   const now = Date.now();
+  const verse = type === 'verse' ? { reference, translation, text, hints: 0 } : {};
   return {
     id: db.newId(),
-    front, back, notes,
+    type,
+    ...verse,
+    front, back: type === 'verse' ? verseBack({ reference, translation, text }) : back, notes,
     deck: deck.trim() || 'General',
     tags,
     createdAt: now,
@@ -245,6 +294,60 @@ async function onAddSubmit(e) {
   $('add-front').focus();
 }
 
+async function onVerseSubmit(e) {
+  e.preventDefault();
+  const v = {
+    type: 'verse',
+    front: cleanText($('verse-prompt').value),
+    reference: cleanText($('verse-ref').value),
+    translation: cleanText($('verse-trans').value).toUpperCase(),
+    text: cleanText($('verse-text').value),
+    deck: $('verse-deck').value || 'Memory verses',
+  };
+  if (!v.front || !v.reference || !v.text) return;
+  await addItems([v]);
+  setMsg('verse-msg', `Added ${v.reference}.`);
+  ['verse-prompt', 'verse-ref', 'verse-text'].forEach((id) => { $(id).value = ''; });
+  $('verse-prompt').focus();
+}
+
+async function addVerseList(text, deck, msgId) {
+  const { verses, skipped } = parseVerseList(text);
+  if (!verses.length) {
+    setMsg(msgId, 'No verses found. Each verse needs a prompt line, then a line starting with its reference.', true);
+    return { added: 0, skipped };
+  }
+  const existing = new Set(state.items.filter((i) => i.type === 'verse').map((i) => `${i.front}|${i.reference}`));
+  const fresh = verses.filter((v) => !existing.has(`${v.prompt}|${v.reference}`));
+  await addItems(fresh.map((v) => ({ type: 'verse', front: v.prompt, ...v, deck: deck || 'Memory verses' })));
+  const dupes = verses.length - fresh.length;
+  setMsg(msgId, `Added ${fresh.length} verse${fresh.length === 1 ? '' : 's'}.` +
+    (dupes ? ` ${dupes} already in your library.` : '') +
+    (skipped.length ? ` Couldn't read: ${skipped.join('; ')}` : ''), skipped.length > 0 && !fresh.length);
+  return { added: fresh.length, skipped };
+}
+
+async function onVerseBulkAdd() {
+  const { added, skipped } = await addVerseList($('verse-bulk').value, $('verse-bulk-deck').value, 'verse-bulk-msg');
+  if (added && !skipped.length) $('verse-bulk').value = '';
+}
+
+async function onStarterVerses() {
+  try {
+    const res = await fetch('decks/memory-verses.txt');
+    if (!res.ok) throw new Error(res.statusText);
+    await addVerseList(await res.text(), 'Memory verses', 'verse-bulk-msg');
+  } catch (err) {
+    setMsg('verse-bulk-msg', `Could not load the starter verses: ${err.message}`, true);
+  }
+}
+
+function showAddType(type) {
+  document.querySelectorAll('[data-addtype]').forEach((b) => b.classList.toggle('active', b.dataset.addtype === type));
+  $('add-verse-section').classList.toggle('hidden', type !== 'verse');
+  $('add-basic-section').classList.toggle('hidden', type !== 'basic');
+}
+
 async function onBulkAdd() {
   const { items, skipped } = parseBulk($('bulk-text').value);
   if (!items.length) return setMsg('bulk-msg', 'No lines with a separator found.', true);
@@ -260,7 +363,7 @@ function itemRow(item, onClick) {
   const st = item.suspended ? 'suspended' : status(item);
   return el('li', { onclick: onClick },
     el('div', { class: 'q' }, item.front),
-    el('div', { class: 'a' }, item.back),
+    el('div', { class: 'a' }, item.type === 'verse' ? `${item.reference} ${item.translation || ''}`.trim() : item.back),
     el('div', { class: 'facts' },
       el('span', { class: `pill ${st}` }, st),
       el('span', {}, item.deck || 'General'),
@@ -268,6 +371,7 @@ function itemRow(item, onClick) {
       el('span', {}, `interval ${item.interval ? formatInterval(item.interval) : '–'}`),
       el('span', {}, `${item.reviews || 0} reviews`),
       el('span', {}, `errors ${pct(errorRate(item))}`),
+      item.type === 'verse' ? el('span', {}, `hints ${item.hints || 0}`) : null,
     ),
     el('div', { class: 'progress', title: 'Progress to mastered' }, el('span', { style: `width:${progress(item) * 100}%` })),
   );
@@ -302,7 +406,13 @@ async function openEditor(id) {
   if (!item) return;
   editingId = id;
   $('edit-front').value = item.front;
+  const verse = item.type === 'verse';
+  $('edit-verse-fields').classList.toggle('hidden', !verse);
+  $('edit-back-label').classList.toggle('hidden', verse);
   $('edit-back').value = item.back;
+  $('edit-ref').value = item.reference || '';
+  $('edit-trans').value = item.translation || '';
+  $('edit-text').value = item.text || '';
   $('edit-notes').value = item.notes || '';
   $('edit-deck').value = item.deck || 'General';
   $('edit-tags').value = (item.tags || []).join(', ');
@@ -313,7 +423,8 @@ async function openEditor(id) {
   $('edit-stats').textContent =
     `Added ${fmtDate(item.createdAt)} · ${item.reviews || 0} reviews · ${item.lapses || 0} lapses · ` +
     `error rate ${pct(errorRate(item))} · interval ${item.interval ? formatInterval(item.interval) : '–'} · ` +
-    `ease ${item.ease} · ${dueLabel(item)}${last ? ` · recent answers (newest first): ${last}` : ''}`;
+    `ease ${item.ease} · ${dueLabel(item)}${verse ? ` · hints used ${item.hints || 0}` : ''}` +
+    `${last ? ` · recent answers (newest first): ${last}` : ''}`;
   $('edit-dialog').showModal();
 }
 
@@ -423,11 +534,11 @@ async function exportJson() {
 }
 
 function exportCsv() {
-  const cols = ['front', 'back', 'notes', 'deck', 'tags', 'status', 'interval', 'ease', 'due', 'reviews', 'correct', 'lapses', 'errorRate', 'createdAt', 'lastReviewed'];
+  const cols = ['type', 'front', 'back', 'notes', 'deck', 'tags', 'status', 'interval', 'ease', 'due', 'reviews', 'correct', 'lapses', 'errorRate', 'createdAt', 'lastReviewed'];
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const iso = (t) => (t ? new Date(t).toISOString() : '');
   const rows = state.items.map((i) => [
-    i.front, i.back, i.notes, i.deck, (i.tags || []).join(', '), status(i), i.interval, i.ease, iso(i.due),
+    i.type || 'basic', i.front, i.back, i.notes, i.deck, (i.tags || []).join(', '), status(i), i.interval, i.ease, iso(i.due),
     i.reviews, i.correct, i.lapses, errorRate(i) == null ? '' : errorRate(i).toFixed(3), iso(i.createdAt), iso(i.lastReviewed),
   ].map(cell).join(','));
   download(`spaced-repetition-items-${stamp()}.csv`, [cols.join(','), ...rows].join('\n'), 'text/csv');
@@ -506,11 +617,36 @@ function bindEvents() {
   document.querySelectorAll('#grade-buttons .grade').forEach((b) =>
     b.addEventListener('click', () => grade(Number(b.dataset.grade))));
   $('undo').addEventListener('click', undoLast);
+  $('verse-hint').addEventListener('click', showHint);
+  $('verse-know').addEventListener('click', revealVerse);
+  $('verse-missed').addEventListener('click', () => grade(GRADES.AGAIN));
+  $('verse-got').addEventListener('click', () => grade(state.hintUsed ? GRADES.HARD : GRADES.GOOD));
+  document.querySelectorAll('[data-addtype]').forEach((b) => b.addEventListener('click', () => showAddType(b.dataset.addtype)));
+  $('verse-form').addEventListener('submit', onVerseSubmit);
+  $('verse-bulk-add').addEventListener('click', onVerseBulkAdd);
+  $('starter-verses').addEventListener('click', onStarterVerses);
   $('review-deck').addEventListener('change', () => { state.reviewAhead = false; renderReview(); });
   $('review-ahead').addEventListener('click', () => { state.reviewAhead = true; renderReview(); });
 
   document.addEventListener('keydown', (e) => {
     if (state.view !== 'review' || e.target.closest('input, textarea, select, dialog')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (e.key === 'z') undoLast();
+      return;
+    }
+    if (!$('verse-start').classList.contains('hidden')) {
+      if (e.key === 'h' || e.key === 'H') showHint();
+      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); revealVerse(); }
+      return;
+    }
+    if (!$('verse-grades').classList.contains('hidden')) {
+      if (e.key === '1') grade(GRADES.AGAIN);
+      else if (e.key === '2' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        grade(state.hintUsed ? GRADES.HARD : GRADES.GOOD);
+      }
+      return;
+    }
     if ((e.key === ' ' || e.key === 'Enter') && !$('show-answer').classList.contains('hidden')) {
       e.preventDefault();
       showAnswer();
@@ -519,8 +655,6 @@ function bindEvents() {
     } else if (e.key === ' ' && !$('grade-buttons').classList.contains('hidden')) {
       e.preventDefault();
       grade(GRADES.GOOD);
-    } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
-      undoLast();
     }
   });
 
@@ -531,11 +665,23 @@ function bindEvents() {
   $('lib-deck').addEventListener('change', renderLibrary);
   $('lib-sort').addEventListener('change', renderLibrary);
 
-  $('edit-form').addEventListener('submit', async () => {
+  $('edit-form').addEventListener('submit', async (e) => {
+    const item = state.items.find((i) => i.id === editingId);
     const front = $('edit-front').value.trim();
-    const back = $('edit-back').value.trim();
-    if (!front || !back) return;
+    let back = $('edit-back').value.trim();
+    let verse = {};
+    if (item && item.type === 'verse') {
+      verse = {
+        reference: cleanText($('edit-ref').value),
+        translation: cleanText($('edit-trans').value).toUpperCase(),
+        text: cleanText($('edit-text').value),
+      };
+      if (!verse.reference || !verse.text) { e.preventDefault(); return toast('Reference and text are required'); }
+      back = verseBack(verse);
+    }
+    if (!front || !back) { e.preventDefault(); return toast('Prompt and answer are required'); }
     await saveEdit({
+      ...verse,
       front, back,
       notes: $('edit-notes').value.trim(),
       deck: $('edit-deck').value.trim() || 'General',
@@ -591,7 +737,7 @@ function bindEvents() {
 
   // Re-check due items when the app comes back to the foreground.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.view === 'review' && $('grade-buttons').classList.contains('hidden')) {
+    if (document.visibilityState === 'visible' && state.view === 'review' && !answering() && !state.hintUsed) {
       renderReview();
     }
   });

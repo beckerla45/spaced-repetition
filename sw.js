@@ -1,8 +1,8 @@
 // Service worker: lets the app open offline.
 // Network first (so updates show up right away), falling back to the cache.
-const CACHE = 'spaced-repetition-v1';
+const CACHE = 'spaced-repetition-v2';
 const SHELL = [
-  './', 'index.html', 'css/styles.css', 'js/app.js', 'js/db.js', 'js/scheduler.js', 'js/merge.js', 'js/sync.js',
+  './', 'index.html', 'css/styles.css', 'js/app.js', 'js/db.js', 'js/scheduler.js', 'js/merge.js', 'js/sync.js', 'js/verse.js', 'decks/memory-verses.txt',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
