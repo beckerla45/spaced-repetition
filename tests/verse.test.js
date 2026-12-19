@@ -52,3 +52,28 @@ test('parseVerseList accepts one-line "prompt | verse" and reports leftovers', (
 test('verseBack', () => {
   assert.equal(verseBack({ reference: 'John 3:16', translation: 'NIV', text: 'For God' }), 'John 3:16 NIV\nFor God');
 });
+
+import { sortReferences, bookIndex, BOOKS, parseReference } from '../js/verse.js';
+
+test('every book name maps to its own position', () => {
+  assert.equal(BOOKS.length, 66);
+  BOOKS.forEach((b, i) => assert.equal(bookIndex(b), i, b));
+});
+
+test('abbreviations and numbered-book spellings', () => {
+  assert.equal(bookIndex('Isaiah'), bookIndex('Isa'));
+  assert.equal(bookIndex('Ps'), bookIndex('Psalms'));
+  assert.equal(bookIndex('Psalm'), bookIndex('Psalms'));
+  assert.equal(bookIndex('Song of Solomon'), bookIndex('Song of Songs'));
+  for (const s of ['1 John', '1John', 'I John', 'First John', '1 Jn']) assert.equal(bookIndex(s), bookIndex('1 John'), s);
+  assert.equal(bookIndex('II Tim.'), bookIndex('2 Timothy'));
+  assert.equal(bookIndex('Tobit'), -1);
+  assert.deepEqual(parseReference('1 John 3:16-18'), { book: '1 John', bookIndex: 61, chapter: 3, verse: 16 });
+});
+
+test('sortReferences orders by book, chapter, verse and removes duplicates', () => {
+  assert.deepEqual(
+    sortReferences(['Romans 13:14', 'John 16:24', 'Isaiah 40:31', 'Romans 8:28', 'John 3:16', 'Gen 1:1', '1 John 1:9', 'John 3:16', 'Psalm 119:11', 'Ps 23:1', 'Tobit 1:1']),
+    ['Gen 1:1', 'Ps 23:1', 'Psalm 119:11', 'Isaiah 40:31', 'John 3:16', 'John 16:24', 'Romans 8:28', 'Romans 13:14', '1 John 1:9', 'Tobit 1:1'],
+  );
+});

@@ -7,9 +7,9 @@ import {
 } from './scheduler.js';
 import { mergeSnapshots, isSnapshot, parseBulk } from './merge.js';
 import { getSyncConfig, setSyncConfig, syncNow } from './sync.js';
-import { hintFor, parseVerseList, verseBack, cleanText } from './verse.js';
+import { hintFor, parseVerseList, verseBack, cleanText, sortReferences } from './verse.js';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 const LEARN_AHEAD_MS = 20 * 60 * 1000; // show "Again" items early when nothing else is left
 
 const $ = (id) => document.getElementById(id);
@@ -439,6 +439,17 @@ async function saveEdit(changes) {
   scheduleAutoSync();
 }
 
+// ---------------------------------------------------------------- verses
+
+function renderVerses() {
+  const refs = sortReferences(state.items.filter((i) => i.type === 'verse').map((i) => i.reference));
+  $('refs-count').textContent = refs.length
+    ? `${refs.length} reference${refs.length === 1 ? '' : 's'}`
+    : 'No verses yet. Add some in the Add tab.';
+  $('refs-list').replaceChildren(...refs.map((r) => el('li', {}, r)));
+  $('refs-list').classList.toggle('hidden', !refs.length);
+}
+
 // ---------------------------------------------------------------- stats
 
 function bars(container, values, labels) {
@@ -597,6 +608,7 @@ async function loadSettings() {
 function renderCurrentView() {
   if (state.view === 'review') renderReview();
   else if (state.view === 'library') renderLibrary();
+  else if (state.view === 'verses') renderVerses();
   else if (state.view === 'stats') renderStats();
   updateBadge();
 }
