@@ -7,9 +7,12 @@ import {
 } from './scheduler.js';
 import { mergeSnapshots, isSnapshot, parseBulk } from './merge.js';
 import { getSyncConfig, setSyncConfig, syncNow } from './sync.js';
-import { hintFor, parseVerseList, verseBack, cleanText, sortReferences } from './verse.js';
+import {
+  hintFor, parseVerseList, verseBack, cleanText, sortReferences, parseReference, compareReferences,
+  BOOKS, BOOK_ABBR, CHAPTERS, bookGroup,
+} from './verse.js';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 const LEARN_AHEAD_MS = 20 * 60 * 1000; // show "Again" items early when nothing else is left
 
 const $ = (id) => document.getElementById(id);
@@ -69,6 +72,7 @@ const state = {
   undo: null,
   autoSync: false,
   hintUsed: false,
+  nav: { pane: 'book', book: null, chapter: null }, // book: index into BOOKS, or the name of an unrecognised book
 };
 
 async function loadItems() {
@@ -441,13 +445,94 @@ async function saveEdit(changes) {
 
 // ---------------------------------------------------------------- verses
 
+function verseIndex() {
+  // Map: book key -> chapter -> [items]. The key is the BOOKS index, or the book name if unrecognised.
+  const map = new Map();
+  for (const item of state.items) {
+    if (item.type !== 'verse') continue;
+    const p = parseReference(item.reference);
+    const key = p.bookIndex >= 0 ? p.bookIndex : p.book;
+    if (!map.has(key)) map.set(key, new Map());
+    const chapters = map.get(key);
+    if (!chapters.has(p.chapter)) chapters.set(p.chapter, []);
+    chapters.get(p.chapter).push(item);
+  }
+  return map;
+}
+
+const bookName = (key) => (typeof key === 'number' ? BOOKS[key] : key);
+const countIn = (chapters) => [...chapters.values()].reduce((n, list) => n + list.length, 0);
+
+function navTo(pane, changes = {}) {
+  Object.assign(state.nav, changes, { pane });
+  renderVerses();
+  window.scrollTo(0, 0);
+}
+
 function renderVerses() {
-  const refs = sortReferences(state.items.filter((i) => i.type === 'verse').map((i) => i.reference));
-  $('refs-count').textContent = refs.length
-    ? `${refs.length} reference${refs.length === 1 ? '' : 's'}`
+  const index = verseIndex();
+  const nav = state.nav;
+  const verses = state.items.filter((i) => i.type === 'verse');
+  if (nav.book != null && !index.has(nav.book)) Object.assign(nav, { pane: 'book', book: null, chapter: null });
+  if (nav.chapter != null && !index.get(nav.book)?.has(nav.chapter)) Object.assign(nav, { pane: nav.pane === 'verses' ? 'chapter' : nav.pane, chapter: null });
+
+  $('refs-count').textContent = verses.length
+    ? `${verses.length} verse${verses.length === 1 ? '' : 's'}`
     : 'No verses yet. Add some in the Add tab.';
-  $('refs-list').replaceChildren(...refs.map((r) => el('li', {}, r)));
-  $('refs-list').classList.toggle('hidden', !refs.length);
+  $('nav-crumb').textContent = nav.book == null ? 'Bible'
+    : `${bookName(nav.book)}${nav.chapter != null && nav.chapter > 0 ? ` ${nav.chapter}` : ''}`;
+  document.querySelectorAll('[data-nav]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.nav === nav.pane);
+    b.disabled = (b.dataset.nav === 'chapter' && nav.book == null) || (b.dataset.nav === 'verses' && nav.chapter == null);
+  });
+  ['book', 'chapter', 'verses', 'all'].forEach((p) => $(`nav-${p}`).classList.toggle('hidden', p !== nav.pane));
+
+  if (nav.pane === 'book') {
+    const bookButton = (i) => {
+      const chapters = index.get(i);
+      const n = chapters ? countIn(chapters) : 0;
+      return el('button', {
+        type: 'button',
+        class: `g${bookGroup(i)}${nav.book === i ? ' current' : ''}`,
+        title: `${BOOKS[i]}${n ? ` (${n})` : ''}`,
+        'aria-label': `${BOOKS[i]}, ${n} verse${n === 1 ? '' : 's'}`,
+        ...(n ? { onclick: () => navTo('chapter', { book: i, chapter: null }) } : { disabled: '' }),
+      }, BOOK_ABBR[i], n ? el('span', { class: 'count' }, String(n)) : null);
+    };
+    $('nav-ot').replaceChildren(...BOOKS.slice(0, 39).map((_, i) => bookButton(i)));
+    $('nav-nt').replaceChildren(...BOOKS.slice(39).map((_, i) => bookButton(i + 39)));
+    const others = [...index.keys()].filter((k) => typeof k === 'string').sort();
+    $('nav-other-wrap').classList.toggle('hidden', !others.length);
+    $('nav-other').replaceChildren(...others.map((name) =>
+      el('button', { type: 'button', onclick: () => navTo('chapter', { book: name, chapter: null }) }, name)));
+  } else if (nav.pane === 'chapter') {
+    const chapters = index.get(nav.book);
+    $('nav-chapter-title').textContent = bookName(nav.book);
+    const total = typeof nav.book === 'number' ? CHAPTERS[nav.book] : Math.max(0, ...chapters.keys());
+    const nums = Array.from({ length: total }, (_, i) => i + 1);
+    if (chapters.has(0)) nums.unshift(0); // references with no chapter number
+    $('nav-chapters').replaceChildren(...nums.map((c) => {
+      const n = chapters.get(c)?.length || 0;
+      return el('button', {
+        type: 'button',
+        class: nav.chapter === c ? 'current' : '',
+        'aria-label': `Chapter ${c}, ${n} verse${n === 1 ? '' : 's'}`,
+        ...(n ? { onclick: () => navTo('verses', { chapter: c }) } : { disabled: '' }),
+      }, c === 0 ? '?' : String(c), n > 1 ? el('span', { class: 'count' }, String(n)) : null);
+    }));
+  } else if (nav.pane === 'verses') {
+    const list = [...index.get(nav.book).get(nav.chapter)]
+      .sort((a, b) => compareReferences(a.reference, b.reference) || (a.translation || '').localeCompare(b.translation || ''));
+    $('nav-verses-title').textContent = `${bookName(nav.book)}${nav.chapter ? ` ${nav.chapter}` : ''}`;
+    $('nav-verse-list').replaceChildren(...list.map((i) => el('li', { onclick: () => openEditor(i.id) },
+      el('div', { class: 'vref' }, `${i.reference}${i.translation ? ` ${i.translation}` : ''}`),
+      el('div', { class: 'vprompt' }, i.front),
+      el('div', { class: 'vtext' }, i.text))));
+  } else {
+    const refs = sortReferences(verses.map((i) => i.reference));
+    $('refs-list').replaceChildren(...refs.map((r) => el('li', {}, r)));
+    $('refs-list').classList.toggle('hidden', !refs.length);
+  }
 }
 
 // ---------------------------------------------------------------- stats
@@ -635,6 +720,8 @@ function bindEvents() {
   $('verse-got').addEventListener('click', () => grade(state.hintUsed ? GRADES.HARD : GRADES.GOOD));
   document.querySelectorAll('[data-addtype]').forEach((b) => b.addEventListener('click', () => showAddType(b.dataset.addtype)));
   $('verse-form').addEventListener('submit', onVerseSubmit);
+  document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => navTo(b.dataset.nav)));
+  $('nav-crumb').addEventListener('click', () => navTo('book'));
   $('verse-bulk-add').addEventListener('click', onVerseBulkAdd);
   $('starter-verses').addEventListener('click', onStarterVerses);
   $('review-deck').addEventListener('change', () => { state.reviewAhead = false; renderReview(); });

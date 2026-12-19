@@ -148,9 +148,37 @@
 
     <!-- Verses: references in Bible order -->
     <section id="view-verses" class="view hidden" aria-labelledby="tab-verses">
-      <h2 class="first">References in Bible order</h2>
-      <p id="refs-count" class="muted"></p>
-      <ul id="refs-list" class="ref-list"></ul>
+      <div class="nav-head">
+        <button id="nav-crumb" class="nav-crumb" type="button">Bible</button>
+        <span id="refs-count" class="muted small"></span>
+      </div>
+      <div class="nav-tabs" role="tablist">
+        <button type="button" data-nav="book" class="active">Book</button>
+        <button type="button" data-nav="chapter">Chapter</button>
+        <button type="button" data-nav="verses">Verses</button>
+        <button type="button" data-nav="all">All</button>
+      </div>
+      <div id="nav-book" class="nav-pane">
+        <div id="nav-ot" class="book-grid"></div>
+        <hr />
+        <div id="nav-nt" class="book-grid"></div>
+        <div id="nav-other-wrap" class="hidden">
+          <hr />
+          <p class="muted small">Books not recognised</p>
+          <div id="nav-other" class="book-grid wide"></div>
+        </div>
+      </div>
+      <div id="nav-chapter" class="nav-pane hidden">
+        <p id="nav-chapter-title" class="nav-title"></p>
+        <div id="nav-chapters" class="chapter-grid"></div>
+      </div>
+      <div id="nav-verses" class="nav-pane hidden">
+        <p id="nav-verses-title" class="nav-title"></p>
+        <ul id="nav-verse-list" class="verse-list"></ul>
+      </div>
+      <div id="nav-all" class="nav-pane hidden">
+        <ul id="refs-list" class="ref-list"></ul>
+      </div>
     </section>
 
     <!-- Stats -->

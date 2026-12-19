@@ -77,3 +77,24 @@ test('sortReferences orders by book, chapter, verse and removes duplicates', () 
     ['Gen 1:1', 'Ps 23:1', 'Psalm 119:11', 'Isaiah 40:31', 'John 3:16', 'John 16:24', 'Romans 8:28', 'Romans 13:14', '1 John 1:9', 'Tobit 1:1'],
   );
 });
+
+import { CHAPTERS, BOOK_ABBR, bookGroup } from '../js/verse.js';
+
+test('book data lines up', () => {
+  assert.equal(CHAPTERS.length, 66);
+  assert.equal(BOOK_ABBR.length, 66);
+  assert.equal(CHAPTERS.reduce((a, b) => a + b), 1189);
+  assert.equal(CHAPTERS[bookIndex('Psalms')], 150);
+  assert.equal(BOOK_ABBR[bookIndex('1 Corinthians')], '1CO');
+  assert.equal(bookGroup(bookIndex('Genesis')), 0);
+  assert.equal(bookGroup(bookIndex('Joshua')), 1);
+  assert.equal(bookGroup(bookIndex('Romans')), 2);
+  assert.equal(bookGroup(bookIndex('Revelation')), 4);
+});
+
+test('one-chapter books can be cited without a chapter', () => {
+  assert.deepEqual(parseReference('Jude 24'), { book: 'Jude', bookIndex: 64, chapter: 1, verse: 24 });
+  assert.deepEqual(parseReference('Jude 1:24'), { book: 'Jude', bookIndex: 64, chapter: 1, verse: 24 });
+  assert.deepEqual(parseVerseLine('3 John 4 NIV I have no greater joy'), { reference: '3 John 4', translation: 'NIV', text: 'I have no greater joy' });
+  assert.equal(parseVerseLine('Top 10 verses about love'), null);
+});
